@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Escenarios electorales 2027</title>
+<meta name="claude:search" content="Simulador de escenarios electorales para los 33 distritos locales de la Ciudad de México. Se elige la preferencia electoral (resultados 2021, 2024 o un porcentaje propio) y si Morena compite sola o con PT y PVEM, y la página recalcula los ganadores por distrito. Incluye conteo de distritos, gráfico de márgenes, matriz de escenarios, tabla por distrito y una pestaña de metodología.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Noto+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: tablero interno de análisis electoral, sobrio y directo.
+   IDEA: la sábana de cómputos distritales convertida en tablero de escenarios.
+   PICTURE: una fila por distrito con el margen de Morena, de "sola" a "coalición completa".
+   COLOUR and TYPE: tema claro, rojo guinda Morena como dominante, azul PAN de contraparte; Montserrat + Noto Sans.
+   LAYOUT: encabezado con pestañas; controles a la izquierda, resultado y gráfico a la derecha; matriz, distritos clave, tabla. */
+:root{color-scheme:light;--bg:#ffffff;--ink:#1c1d21;--mut:#62646b;--line:#e5e5e5;--soft:#f5f5f4;--g:#a6192e;--pan:#0a4ea2}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Montserrat,system-ui,sans-serif;line-height:1.1;text-wrap:balance;margin:0}
+h2{font-size:24px;margin-bottom:6px}.mut{color:var(--mut)}.sm{font-size:13px}
+.band{padding:clamp(24px,3.5vw,48px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+.fig{position:relative}.scroll{overflow-x:auto}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}}
+</style>
+</head>
+<body>
+
+<style>
+.top{border-top:6px solid var(--g);border-bottom:1px solid var(--line);padding-bottom:0}
+.hd{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:8px 24px}
+.top h1{font-size:clamp(30px,4vw,44px);color:var(--g)}
+.int{font-size:13px;font-weight:600;color:var(--g);border:1.5px solid var(--g);border-radius:6px;padding:4px 10px;white-space:nowrap}
+.tabs{display:flex;gap:4px;margin-top:20px}
+.tabs a{padding:10px 16px;text-decoration:none;color:var(--mut);font-weight:600;font-size:15px;border-bottom:3px solid transparent}
+.tabs a[aria-current=page]{color:var(--g);border-bottom-color:var(--g)}
+</style>
+<header class="band top"><div class="wrap">
+  <div class="hd"><h1>Escenarios electorales 2027</h1><span class="int">Para uso interno de Morena CDMX</span></div>
+  <p class="mut" style="margin:8px 0 0">Congreso de la Ciudad de México · 33 distritos locales de mayoría relativa</p>
+  <nav class="tabs"><a href="#visor" id="tv1">Visor</a><a href="#metodologia" id="tv2">Metodología</a></nav>
+</div></header>
+
+<div id="vis">
+<style>
+.main{display:grid;grid-template-columns:minmax(0,330px) minmax(0,1fr);gap:clamp(20px,3vw,44px);align-items:start}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+.ctl{display:grid;gap:18px}
+.ctl fieldset{border:0;margin:0;padding:0;display:grid;gap:8px}
+.ctl legend{font-weight:600;font-size:14px;margin-bottom:6px;padding:0}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{min-height:40px;padding:6px 12px;border:1px solid var(--line);background:var(--bg);border-radius:8px;cursor:pointer;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--g);border-color:var(--g);color:#fff}
+#oc button[aria-pressed=true]{background:var(--pan);border-color:var(--pan)}
+.pt{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+.pt th{font-size:12px;color:var(--mut);font-weight:600;text-align:left;padding:2px 4px}
+.pt td{padding:3px 4px;border-top:1px solid var(--line);vertical-align:middle}
+.pt td:first-child{font-weight:600;white-space:nowrap}.pt td:first-child i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.pt input{width:84px;min-height:36px;padding:4px 8px;border:1px solid var(--line);border-radius:6px;font-size:16px;text-align:right}
+.pt input:disabled{background:var(--soft);color:var(--ink);opacity:1;border-color:transparent}
+.pt input.ch{border-color:var(--g);background:#fbf3f4}
+.pt .h{font-size:12px;color:var(--mut);line-height:1.25}
+.pt tfoot td{font-weight:600}
+.lnk{background:none;border:0;color:var(--g);font-weight:600;cursor:pointer;padding:6px 0;font-size:13px;text-decoration:underline}
+input[type=range]{width:100%;accent-color:var(--g);height:32px}
+.val{font-weight:600;color:var(--ink)}
+.box{background:var(--soft);border-radius:10px;padding:12px 14px;display:grid;gap:8px}
+.read{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 28px;margin-bottom:14px}
+.big{font:800 clamp(56px,8vw,88px)/.9 Montserrat,sans-serif;color:var(--g)}
+.big small{font-size:.35em;color:var(--mut);font-weight:700}
+.kv{display:grid;gap:2px}.kv b{font:700 22px Montserrat,sans-serif}
+.seats{display:grid;grid-template-columns:repeat(33,minmax(0,1fr));gap:2px;margin:6px 0 4px}
+.seats i{display:block;height:22px;border-radius:3px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mut)}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;background:var(--c);vertical-align:-1px}
+#mg{height:560px}
+#mg svg{width:100%;height:100%;display:block}
+.tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--line);box-shadow:0 4px 18px rgba(0,0,0,.14);border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.4;max-width:250px;display:none;z-index:3}
+</style>
+<section class="band"><div class="wrap main">
+<form class="ctl" id="ctl" onsubmit="return false">
+  <fieldset><legend>Preferencias electorales</legend>
+    <div class="seg" id="pref"></div>
+    <p class="sm mut" style="margin:0" id="prefst"></p>
+    <table class="pt"><thead><tr><th>Partido</th><th>% votación</th></tr></thead><tbody id="ptb"></tbody>
+    <tfoot><tr><td>Suma</td><td id="psum"></td></tr></tfoot></table>
+  </fieldset>
+  <fieldset><legend>Morena compite…</legend><div class="seg" id="lc"></div></fieldset>
+  <fieldset><legend>Oposición compite…</legend><div class="seg" id="oc"></div></fieldset>
+  <details class="box"><summary style="cursor:pointer;font-weight:600;font-size:14px">Supuestos del modelo</summary>
+    <label class="sm">Variación adicional a Morena <span class="val" id="kv"></span>
+      <input type="range" id="k" min="-10" max="10" step="0.5" value="0"></label>
+    <label class="sm">Retención del voto aliado en coalición <span class="val" id="tv"></span>
+      <input type="range" id="t" min="60" max="100" step="5" value="100"></label>
+    <div class="sm"><b>Reparto 2024 de la candidatura común PVEM-PT-Morena</b></div>
+    <div class="seg" id="lsplit"></div>
+    <div id="man" style="display:grid;gap:4px">
+    <label class="sm">PT dentro del bloque <span class="val" id="ptv"></span><input type="range" id="pt" min="0" max="25" step="0.01"></label>
+    <label class="sm">PVEM dentro del bloque <span class="val" id="pvv"></span><input type="range" id="pv" min="0" max="30" step="0.01"></label></div>
+  </details>
+</form>
+<div>
+  <div class="read">
+    <div><div class="sm mut">Distritos que gana el bloque de Morena</div><div class="big" id="seats">–<small> / 33</small></div></div>
+    <div class="kv"><span class="sm mut">Morena sola</span><b id="ks">–</b></div>
+    <div class="kv"><span class="sm mut">Coalición completa</span><b id="kc">–</b></div>
+    <div class="kv"><span class="sm mut">Margen &lt; 5 pts</span><b id="kr">–</b></div>
+    <div class="kv"><span class="sm mut">Votación Morena</span><b id="km">–</b></div>
+  </div>
+  <div class="seats" id="strip" aria-label="Ganador por distrito"></div>
+  <div class="legend" id="leg"></div>
+  <h3 style="font-size:17px;margin:22px 0 4px">Margen sobre el segundo lugar, por distrito</h3>
+  <p class="sm mut" style="margin:0 0 6px">○ Morena sola · ● coalición completa · punto grande: escenario elegido.</p>
+  <div class="fig" id="mg"><svg id="mgs" role="img" aria-label="Margen por distrito"></svg><div class="tip" id="tip"></div></div>
+</div>
+</div></section>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,3vw,44px)}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+.mx{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+.mx th,.mx td{padding:9px 8px;text-align:center;border-bottom:1px solid var(--line)}
+.mx th{font-size:13px;font-weight:600;color:var(--mut)}
+.mx td.h{text-align:left;font-weight:600;font-size:14px}
+.mx td.c{font:700 19px Montserrat,sans-serif;border:2px solid var(--soft)}
+.mx tr.on td.h{color:var(--g)}
+.dl{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:8px}
+.dl li{background:var(--bg);border-radius:8px;padding:10px 12px;font-size:14px}
+</style>
+<section class="band" style="background:var(--soft)"><div class="wrap two">
+<div>
+  <h2>Matriz de escenarios</h2>
+  <p class="mut sm" style="margin:0 0 12px">Distritos que gana el bloque de Morena por escenario. En rojo: 17 distritos o más.</p>
+  <div class="scroll"><table class="mx" id="mx"></table></div>
+</div>
+<div>
+  <h2>Dónde deciden PT y PVEM</h2>
+  <p class="mut sm" style="margin:0" id="dech"></p>
+  <ul class="dl" id="dec"></ul>
+</div>
+</div></section>
+
+<style>
+.tb{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:14px}
+.tb th,.tb td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.tb th{font-size:13px;color:var(--mut);font-weight:600;cursor:pointer;position:sticky;top:0;background:var(--bg)}
+.tb td:nth-child(2),.tb th:nth-child(2),.tb td:nth-child(10),.tb th:nth-child(10){text-align:left}
+.pill{display:inline-block;padding:1px 8px;border-radius:99px;color:#fff;font-size:12px;font-weight:600}
+</style>
+<section class="band"><div class="wrap">
+  <h2>Detalle por distrito</h2>
+  <p class="mut sm" style="margin:0 0 12px">% de la votación válida en el escenario elegido. Clic en un encabezado para ordenar.</p>
+  <div class="scroll" style="max-height:640px"><table class="tb" id="tb"></table></div>
+</div></section>
+</div>
+
+<style>
+.notes{max-width:880px;font-size:15px}.notes li{margin-bottom:10px}
+</style>
+<section class="band" id="met" hidden><div class="wrap notes">
+  <h2>Metodología</h2>
+  <ul>
+    <li><b>Distritación homologada.</b> Los resultados de 2021 se reconstruyeron sección por sección y se sumaron a los distritos locales de 2024, de modo que ambos años se comparan sobre el mismo territorio. Las 26 secciones de 2021 que no existen en 2024 (por reseccionamiento) se asignaron al distrito de la sección vecina de numeración más cercana en la misma alcaldía; suman 136 mil electores, 1.8 % de la lista nominal.</li>
+    <li><b>Votación por partido.</b> Los votos marcados a varias opciones de una coalición se reparten en partes iguales entre sus integrantes. En 2024, PAN, PRI y PRD vienen separados en la base por sección; Morena, PT y PVEM vienen juntos (candidatura común) salvo en los distritos 7, 14, 29 y 31.</li>
+    <li><b>Reparto de PVEM-PT-Morena en 2024.</b> Tres opciones: <i>Voto federal</i>, donde cada distrito toma la proporción Morena/PT/PVEM de la elección de diputaciones federales 2024 en sus mismas secciones (en la ciudad: Morena 78.7 %, PVEM 12.3 %, PT 9.0 %; en el distrito 20 el PVEM llega a 28 %); <i>Asignado</i>, con la proporción que se asignó a cada partido de la candidatura común (PVEM 11.95 %, PT 8.99 %, Morena 79.06 %), igual en todos los distritos; y <i>Manual</i>. En los distritos 7, 14, 29 y 31 se usa la votación local separada.</li>
+    <li><b>Preferencias electorales.</b> “2021” y “2024” reproducen los resultados por distrito. Los porcentajes son los oficiales de la ciudad; en 2024, la votación de cada partido incluye su parte de la candidatura común (PAN-PRI-PRD según la votación por sección: PAN 63.4 %, PRI 26.5 %, PRD 10.1 %). En “Personalizado”, al modificar un porcentaje, a cada partido se le suma o resta el mismo número de puntos en todos los distritos hasta alcanzar la diferencia indicada en la ciudad, partiendo de la distribución territorial del año elegido. La variación adicional suma puntos a Morena y ajusta a los demás en proporción.</li>
+    <li><b>Coalición.</b> El bloque suma a Morena el voto de los aliados que participan, multiplicado por la retención elegida (100 % = transferencia perfecta). Los aliados que no participan compiten por separado. MC compite solo; otros partidos e independientes se agrupan en “Otros”.</li>
+    <li><b>Alcance.</b> Solo se modelan las 33 diputaciones de mayoría relativa; no se calcula la representación proporcional. Se excluye el voto en el extranjero. Resultado observado con coaliciones reales: <span id="obs"></span>.</li>
+  </ul>
+  <p class="sm mut">Fuentes: resultados por sección de diputaciones locales 2021 y 2024 (IECM) y resultados por casilla de diputaciones federales 2024 (INE).</p>
+</div></section>
+
+<script>
+{
+const D=[{"d":1,"alc":"Gustavo A. Madero","lsep":false,"y21":{"PAN":8634.0,"PRI":7909.0,"PRD":6258.0,"PVEM":3072.0,"PT":2041.0,"MORENA":51295.0,"MC":2674,"OTR":8890,"nul":4047,"tot":94820,"ln":222275},"y24":{"PAN":15075.2,"PRI":8699.7,"PRD":4500.2,"PVEM":0,"PT":0,"MORENA":0,"LB":101974,"MC":15612,"OTR":0,"nul":5184,"tot":151045,"ln":232344},"fed":[0.8147,0.0789,0.1064],"fsh":{"MORENA":0.5978,"PT":0.0579,"PVEM":0.0781},"osep":false},{"d":2,"alc":"Gustavo A. Madero","lsep":false,"y21":{"PAN":42418.5,"PRI":20791.5,"PRD":7607.0,"PVEM":4184.0,"PT":4173.5,"MORENA":49320.5,"MC":4176,"OTR":6092,"nul":3861,"tot":142624,"ln":260055},"y24":{"PAN":55157.7,"PRI":18400.7,"PRD":6085.7,"PVEM":0,"PT":0,"MORENA":0,"LB":84183,"MC":18682,"OTR":0,"nul":4910,"tot":187419,"ln":259360},"fed":[0.7999,0.0902,0.1099],"fsh":{"MORENA":0.3856,"PT":0.0435,"PVEM":0.053},"osep":false},{"d":3,"alc":"Azcapotzalco","lsep":false,"y21":{"PAN":33613.8,"PRI":16381.3,"PRD":3351.8,"PVEM":4749.2,"PT":2257.7,"MORENA":50352.2,"MC":3322,"OTR":12263,"nul":4092,"tot":130383,"ln":242946},"y24":{"PAN":42360.7,"PRI":16753.2,"PRD":5517.2,"PVEM":0,"PT":0,"MORENA":0,"LB":89020,"MC":21733,"OTR":0,"nul":4402,"tot":179786,"ln":249186},"fed":[0.7964,0.0837,0.1199],"fsh":{"MORENA":0.4351,"PT":0.0457,"PVEM":0.0655},"osep":false},{"d":4,"alc":"Gustavo A. Madero","lsep":false,"y21":{"PAN":18217.3,"PRI":16532.8,"PRD":20062.8,"PVEM":3587.0,"PT":2792.5,"MORENA":56564.5,"MC":4099,"OTR":6655,"nul":4539,"tot":133050,"ln":272796},"y24":{"PAN":30242.5,"PRI":18482.5,"PRD":6856.0,"PVEM":0,"PT":0,"MORENA":0,"LB":106258,"MC":21516,"OTR":0,"nul":5698,"tot":189053,"ln":277604},"fed":[0.8061,0.0837,0.1102],"fsh":{"MORENA":0.4762,"PT":0.0494,"PVEM":0.0651},"osep":false},{"d":5,"alc":"Azcapotzalco","lsep":false,"y21":{"PAN":44411.7,"PRI":16429.2,"PRD":3013.2,"PVEM":3749.5,"PT":2918.0,"MORENA":51994.5,"MC":4106,"OTR":9492,"nul":4334,"tot":140448,"ln":250907},"y24":{"PAN":52766.0,"PRI":15958.0,"PRD":5572.0,"PVEM":0,"PT":0,"MORENA":0,"LB":87718,"MC":16757,"OTR":0,"nul":4092,"tot":182863,"ln":252318},"fed":[0.792,0.0893,0.1187],"fsh":{"MORENA":0.4004,"PT":0.0451,"PVEM":0.06},"osep":false},{"d":6,"alc":"Gustavo A. Madero","lsep":false,"y21":{"PAN":31238.5,"PRI":24498.0,"PRD":14765.5,"PVEM":3765.0,"PT":3586.5,"MORENA":58990.5,"MC":4727,"OTR":7435,"nul":4470,"tot":153476,"ln":287254},"y24":{"PAN":46810.5,"PRI":23113.5,"PRD":8095.0,"PVEM":0,"PT":0,"MORENA":0,"LB":101676,"MC":21182,"OTR":0,"nul":5365,"tot":206242,"ln":286358},"fed":[0.802,0.0881,0.1099],"fsh":{"MORENA":0.4069,"PT":0.0447,"PVEM":0.0557},"osep":false},{"d":7,"alc":"Milpa Alta","lsep":true,"y21":{"PAN":5963.8,"PRI":20125.3,"PRD":3773.8,"PVEM":6248.0,"PT":3371.5,"MORENA":38738.5,"MC":4961,"OTR":11612,"nul":4211,"tot":99005,"ln":201167},"y24":{"PAN":15409.2,"PRI":17795.2,"PRD":4103.7,"PVEM":9517,"PT":10701,"MORENA":61134,"LB":0,"MC":14581,"OTR":0,"nul":9261,"tot":142502,"ln":219739},"fed":[0.7971,0.0877,0.1153],"fsh":{"MORENA":0.4825,"PT":0.0531,"PVEM":0.0698},"osep":false},{"d":8,"alc":"Tl\u00e1huac","lsep":false,"y21":{"PAN":11305.8,"PRI":15378.3,"PRD":5241.8,"PVEM":4728.0,"PT":2532.0,"MORENA":42007.0,"MC":2468,"OTR":7896,"nul":3520,"tot":95077,"ln":215480},"y24":{"PAN":20984.2,"PRI":12464.2,"PRD":4857.7,"PVEM":0,"PT":0,"MORENA":0,"LB":81377,"MC":17495,"OTR":0,"nul":4751,"tot":141929,"ln":218631},"fed":[0.8038,0.0855,0.1107],"fsh":{"MORENA":0.4601,"PT":0.0489,"PVEM":0.0634},"osep":false},{"d":9,"alc":"Cuauht\u00e9moc","lsep":false,"y21":{"PAN":22253.2,"PRI":27980.7,"PRD":3309.2,"PVEM":3337.0,"PT":2773.0,"MORENA":43917.0,"MC":3482,"OTR":8530,"nul":4172,"tot":119754,"ln":239023},"y24":{"PAN":34002.0,"PRI":26667.0,"PRD":5804.0,"PVEM":0,"PT":0,"MORENA":0,"LB":77435,"MC":16914,"OTR":0,"nul":5288,"tot":166110,"ln":245607},"fed":[0.7871,0.0922,0.1208],"fsh":{"MORENA":0.3995,"PT":0.0468,"PVEM":0.0613},"osep":false},{"d":10,"alc":"Venustiano Carranza","lsep":false,"y21":{"PAN":27188.0,"PRI":22317.5,"PRD":8904.5,"PVEM":2884.0,"PT":2757.0,"MORENA":59184.0,"MC":4520,"OTR":6986,"nul":4099,"tot":138840,"ln":251314},"y24":{"PAN":40976.5,"PRI":20134.5,"PRD":6482.0,"PVEM":0,"PT":0,"MORENA":0,"LB":87349,"MC":17253,"OTR":0,"nul":4859,"tot":177054,"ln":252853},"fed":[0.7986,0.0874,0.114],"fsh":{"MORENA":0.4161,"PT":0.0455,"PVEM":0.0594},"osep":false},{"d":11,"alc":"Iztacalco","lsep":false,"y21":{"PAN":23722.2,"PRI":18287.7,"PRD":8388.2,"PVEM":5073.0,"PT":2829.5,"MORENA":59284.5,"MC":6051,"OTR":7083,"nul":4084,"tot":134803,"ln":256762},"y24":{"PAN":37136.8,"PRI":16858.8,"PRD":6162.3,"PVEM":0,"PT":0,"MORENA":0,"LB":93560,"MC":20953,"OTR":0,"nul":4951,"tot":179622,"ln":259589},"fed":[0.791,0.091,0.1179],"fsh":{"MORENA":0.4439,"PT":0.0511,"PVEM":0.0662},"osep":false},{"d":12,"alc":"Cuauht\u00e9moc","lsep":false,"y21":{"PAN":41836.8,"PRI":23423.8,"PRD":4534.3,"PVEM":2788.0,"PT":2112.0,"MORENA":41746.0,"MC":4591,"OTR":6612,"nul":3473,"tot":131117,"ln":246383},"y24":{"PAN":55011.0,"PRI":20213.0,"PRD":6496.0,"PVEM":0,"PT":0,"MORENA":0,"LB":66599,"MC":15630,"OTR":0,"nul":8033,"tot":171982,"ln":247948},"fed":[0.7908,0.0955,0.1138],"fsh":{"MORENA":0.3327,"PT":0.0402,"PVEM":0.0479},"osep":true},{"d":13,"alc":"Miguel Hidalgo","lsep":false,"y21":{"PAN":64885.0,"PRI":13079.0,"PRD":2202.0,"PVEM":1717.2,"PT":2464.2,"MORENA":34524.7,"MC":3332,"OTR":3098,"nul":3161,"tot":128463,"ln":204958},"y24":{"PAN":72400.0,"PRI":13173.0,"PRD":3290.0,"PVEM":0,"PT":0,"MORENA":0,"LB":48325,"MC":11160,"OTR":0,"nul":5279,"tot":153627,"ln":208063},"fed":[0.7868,0.0918,0.1214],"fsh":{"MORENA":0.2681,"PT":0.0313,"PVEM":0.0414},"osep":true},{"d":14,"alc":"Tlalpan","lsep":true,"y21":{"PAN":35937.2,"PRI":17463.7,"PRD":3347.2,"PVEM":2867.0,"PT":2715.5,"MORENA":47886.5,"MC":8302,"OTR":9360,"nul":4759,"tot":132638,"ln":243362},"y24":{"PAN":48283.3,"PRI":14843.8,"PRD":5725.8,"PVEM":7991,"PT":6027,"MORENA":71304,"LB":0,"MC":15022,"OTR":0,"nul":9339,"tot":178536,"ln":247560},"fed":[0.7846,0.0933,0.1221],"fsh":{"MORENA":0.4228,"PT":0.0503,"PVEM":0.0658},"osep":false},{"d":15,"alc":"Iztacalco","lsep":false,"y21":{"PAN":31570.3,"PRI":17854.3,"PRD":7923.3,"PVEM":9930.0,"PT":2419.5,"MORENA":48569.5,"MC":3711,"OTR":7119,"nul":4369,"tot":133466,"ln":252062},"y24":{"PAN":43663.8,"PRI":16899.3,"PRD":5636.8,"PVEM":0,"PT":0,"MORENA":0,"LB":87820,"MC":18504,"OTR":0,"nul":4840,"tot":177364,"ln":252225},"fed":[0.7857,0.0899,0.1243],"fsh":{"MORENA":0.4146,"PT":0.0474,"PVEM":0.0656},"osep":false},{"d":16,"alc":"Tlalpan","lsep":false,"y21":{"PAN":18668.5,"PRI":10981.0,"PRD":3280.5,"PVEM":2455.0,"PT":2134.5,"MORENA":40313.5,"MC":9950,"OTR":10894,"nul":3644,"tot":102321,"ln":218724},"y24":{"PAN":27627.8,"PRI":11517.8,"PRD":5419.3,"PVEM":0,"PT":0,"MORENA":0,"LB":84625,"MC":15883,"OTR":0,"nul":4916,"tot":149989,"ln":229086},"fed":[0.7785,0.0919,0.1296],"fsh":{"MORENA":0.4824,"PT":0.0569,"PVEM":0.0803},"osep":false},{"d":17,"alc":"Benito Ju\u00e1rez","lsep":false,"y21":{"PAN":88175.0,"PRI":14833.5,"PRD":2393.5,"PVEM":1656.0,"PT":1732.0,"MORENA":34719.0,"MC":3852,"OTR":3346,"nul":3535,"tot":154242,"ln":245525},"y24":{"PAN":99093.0,"PRI":15078.0,"PRD":4616.0,"PVEM":0,"PT":0,"MORENA":0,"LB":52577,"MC":14848,"OTR":0,"nul":7576,"tot":193788,"ln":252266},"fed":[0.7992,0.0911,0.1097],"fsh":{"MORENA":0.2331,"PT":0.0266,"PVEM":0.032},"osep":true},{"d":18,"alc":"\u00c1lvaro Obreg\u00f3n","lsep":false,"y21":{"PAN":70792.3,"PRI":16529.3,"PRD":6368.3,"PVEM":2149.0,"PT":1562.5,"MORENA":32722.5,"MC":3887,"OTR":4183,"nul":3524,"tot":141718,"ln":234135},"y24":{"PAN":82917.0,"PRI":15333.0,"PRD":6364.0,"PVEM":0,"PT":0,"MORENA":0,"LB":56152,"MC":14214,"OTR":0,"nul":3519,"tot":178499,"ln":239000},"fed":[0.7953,0.0857,0.1189],"fsh":{"MORENA":0.2657,"PT":0.0286,"PVEM":0.0397},"osep":false},{"d":19,"alc":"Xochimilco","lsep":false,"y21":{"PAN":43917.2,"PRI":19385.7,"PRD":3628.2,"PVEM":2772.0,"PT":2209.5,"MORENA":36824.5,"MC":4451,"OTR":7386,"nul":3167,"tot":123741,"ln":214973},"y24":{"PAN":60963.0,"PRI":16904.5,"PRD":5857.5,"PVEM":0,"PT":0,"MORENA":0,"LB":60890,"MC":14846,"OTR":0,"nul":4056,"tot":163517,"ln":222368},"fed":[0.7665,0.1077,0.1259],"fsh":{"MORENA":0.3194,"PT":0.0449,"PVEM":0.0525},"osep":false},{"d":20,"alc":"Cuajimalpa de Morelos","lsep":false,"y21":{"PAN":32411.0,"PRI":43569.0,"PRD":4508.0,"PVEM":4268.0,"PT":2133.0,"MORENA":33947.0,"MC":5236,"OTR":6529,"nul":4486,"tot":137087,"ln":221991},"y24":{"PAN":51332.0,"PRI":17090.0,"PRD":2900.0,"PVEM":0,"PT":0,"MORENA":0,"LB":73002,"MC":17253,"OTR":0,"nul":6469,"tot":168046,"ln":233509},"fed":[0.6431,0.0772,0.2797],"fsh":{"MORENA":0.3119,"PT":0.0374,"PVEM":0.1357},"osep":true},{"d":21,"alc":"Iztapalapa","lsep":false,"y21":{"PAN":16807.2,"PRI":13404.2,"PRD":6942.7,"PVEM":4849.0,"PT":2710.0,"MORENA":44882.0,"MC":3200,"OTR":5335,"nul":3622,"tot":101752,"ln":209781},"y24":{"PAN":23406.0,"PRI":14552.0,"PRD":6789.0,"PVEM":0,"PT":0,"MORENA":0,"LB":79346,"MC":12212,"OTR":5406,"nul":6126,"tot":147837,"ln":216484},"fed":[0.7785,0.091,0.1305],"fsh":{"MORENA":0.4742,"PT":0.0554,"PVEM":0.0795},"osep":true},{"d":22,"alc":"Iztapalapa","lsep":false,"y21":{"PAN":10161.0,"PRI":11108.5,"PRD":8901.5,"PVEM":3300.0,"PT":2539.0,"MORENA":45868.0,"MC":3202,"OTR":4102,"nul":3467,"tot":92649,"ln":200342},"y24":{"PAN":16664.8,"PRI":11427.3,"PRD":7940.8,"PVEM":0,"PT":0,"MORENA":0,"LB":83214,"MC":14109,"OTR":0,"nul":4223,"tot":137579,"ln":210644},"fed":[0.7969,0.0934,0.1098],"fsh":{"MORENA":0.5305,"PT":0.0622,"PVEM":0.0731},"osep":false},{"d":23,"alc":"\u00c1lvaro Obreg\u00f3n","lsep":false,"y21":{"PAN":56124.0,"PRI":16916.0,"PRD":6396.0,"PVEM":2489.0,"PT":1748.0,"MORENA":34817.0,"MC":4452,"OTR":6552,"nul":4462,"tot":133956,"ln":228293},"y24":{"PAN":67570.5,"PRI":14293.0,"PRD":6151.5,"PVEM":0,"PT":0,"MORENA":0,"LB":66490,"MC":14426,"OTR":0,"nul":3951,"tot":172882,"ln":233358},"fed":[0.7884,0.0855,0.1261],"fsh":{"MORENA":0.3271,"PT":0.0355,"PVEM":0.0523},"osep":false},{"d":24,"alc":"Iztapalapa","lsep":false,"y21":{"PAN":30848.5,"PRI":18216.5,"PRD":7798.0,"PVEM":7882.0,"PT":2246.5,"MORENA":45292.5,"MC":4410,"OTR":5205,"nul":3724,"tot":125623,"ln":235619},"y24":{"PAN":42669.7,"PRI":15478.2,"PRD":8873.2,"PVEM":0,"PT":0,"MORENA":0,"LB":79726,"MC":16249,"OTR":0,"nul":4501,"tot":167497,"ln":234640},"fed":[0.7745,0.09,0.1355],"fsh":{"MORENA":0.401,"PT":0.0466,"PVEM":0.0702},"osep":false},{"d":25,"alc":"Xochimilco","lsep":false,"y21":{"PAN":15443.7,"PRI":12216.7,"PRD":2460.7,"PVEM":4300.0,"PT":3433.0,"MORENA":43872.0,"MC":3916,"OTR":8205,"nul":3673,"tot":97520,"ln":230627},"y24":{"PAN":30102.0,"PRI":11443.0,"PRD":4255.0,"PVEM":0,"PT":0,"MORENA":0,"LB":85158,"MC":16569,"OTR":0,"nul":7904,"tot":155431,"ln":245862},"fed":[0.7538,0.1151,0.1311],"fsh":{"MORENA":0.3927,"PT":0.06,"PVEM":0.0683},"osep":true},{"d":26,"alc":"Coyoac\u00e1n","lsep":false,"y21":{"PAN":45982.7,"PRI":19517.2,"PRD":11796.2,"PVEM":3228.0,"PT":3590.5,"MORENA":60501.5,"MC":5701,"OTR":6448,"nul":5356,"tot":162121,"ln":288523},"y24":{"PAN":52555.0,"PRI":18728.0,"PRD":11823.0,"PVEM":0,"PT":0,"MORENA":0,"LB":94935,"MC":22496,"OTR":0,"nul":8971,"tot":209508,"ln":292053},"fed":[0.7874,0.0985,0.1141],"fsh":{"MORENA":0.4016,"PT":0.0502,"PVEM":0.0582},"osep":true},{"d":27,"alc":"Iztapalapa","lsep":false,"y21":{"PAN":5297.0,"PRI":6448.5,"PRD":6358.5,"PVEM":3169.0,"PT":2252.5,"MORENA":47119.5,"MC":2062,"OTR":3980,"nul":3042,"tot":79729,"ln":200684},"y24":{"PAN":10475.8,"PRI":6479.3,"PRD":4978.8,"PVEM":0,"PT":0,"MORENA":0,"LB":91716,"MC":9937,"OTR":0,"nul":4321,"tot":127908,"ln":206910},"fed":[0.809,0.0856,0.1054],"fsh":{"MORENA":0.6286,"PT":0.0665,"PVEM":0.0819},"osep":false},{"d":28,"alc":"Iztapalapa","lsep":false,"y21":{"PAN":18109.3,"PRI":12743.8,"PRD":3208.8,"PVEM":3145.0,"PT":2764.0,"MORENA":45930.0,"MC":3711,"OTR":6155,"nul":3554,"tot":99321,"ln":212946},"y24":{"PAN":27831.0,"PRI":11198.0,"PRD":5803.0,"PVEM":0,"PT":0,"MORENA":0,"LB":84948,"MC":13970,"OTR":0,"nul":4275,"tot":148025,"ln":218725},"fed":[0.7934,0.0896,0.1169],"fsh":{"MORENA":0.4894,"PT":0.0553,"PVEM":0.0721},"osep":false},{"d":29,"alc":"Iztapalapa","lsep":true,"y21":{"PAN":9827.5,"PRI":9562.5,"PRD":5951.0,"PVEM":3091.0,"PT":2566.5,"MORENA":50756.5,"MC":2718,"OTR":4566,"nul":3337,"tot":92376,"ln":219817},"y24":{"PAN":14954.3,"PRI":8802.8,"PRD":4184.8,"PVEM":9585,"PT":6015,"MORENA":80385,"LB":0,"MC":10968,"OTR":0,"nul":10313,"tot":145208,"ln":225380},"fed":[0.8055,0.0833,0.1112],"fsh":{"MORENA":0.583,"PT":0.0603,"PVEM":0.0804},"osep":false},{"d":30,"alc":"Coyoac\u00e1n","lsep":false,"y21":{"PAN":64558.2,"PRI":23857.7,"PRD":7730.2,"PVEM":4458.0,"PT":2569.0,"MORENA":50693.0,"MC":4773,"OTR":5540,"nul":5287,"tot":169466,"ln":278277},"y24":{"PAN":76736.0,"PRI":20045.0,"PRD":11505.0,"PVEM":0,"PT":0,"MORENA":0,"LB":74883,"MC":17794,"OTR":0,"nul":8212,"tot":209175,"ln":279342},"fed":[0.7949,0.0913,0.1139],"fsh":{"MORENA":0.3152,"PT":0.0362,"PVEM":0.0452},"osep":true},{"d":31,"alc":"Iztapalapa","lsep":true,"y21":{"PAN":8565.2,"PRI":8482.7,"PRD":3147.2,"PVEM":3093.0,"PT":2680.5,"MORENA":44408.5,"MC":2433,"OTR":5469,"nul":2979,"tot":81258,"ln":201166},"y24":{"PAN":13360.7,"PRI":7785.7,"PRD":3418.7,"PVEM":8770,"PT":5709,"MORENA":71814,"LB":0,"MC":8943,"OTR":0,"nul":9544,"tot":129345,"ln":203890},"fed":[0.7963,0.0854,0.1183],"fsh":{"MORENA":0.5769,"PT":0.0619,"PVEM":0.0857},"osep":false},{"d":32,"alc":"\u00c1lvaro Obreg\u00f3n","lsep":false,"y21":{"PAN":25397.2,"PRI":15760.2,"PRD":10849.7,"PVEM":3168.0,"PT":2185.0,"MORENA":42146.0,"MC":3346,"OTR":6478,"nul":3876,"tot":113206,"ln":230049},"y24":{"PAN":35297.8,"PRI":12855.3,"PRD":6326.8,"PVEM":0,"PT":0,"MORENA":0,"LB":84740,"MC":15271,"OTR":0,"nul":4526,"tot":159017,"ln":235118},"fed":[0.7976,0.0818,0.1205],"fsh":{"MORENA":0.4588,"PT":0.0471,"PVEM":0.0693},"osep":false},{"d":33,"alc":"La Magdalena Contreras","lsep":false,"y21":{"PAN":22730.2,"PRI":27331.2,"PRD":2661.7,"PVEM":2816.0,"PT":2860.5,"MORENA":40273.5,"MC":3700,"OTR":8087,"nul":3474,"tot":113934,"ln":204326},"y24":{"PAN":31174.3,"PRI":23253.3,"PRD":4732.3,"PVEM":0,"PT":0,"MORENA":0,"LB":71839,"MC":13853,"OTR":0,"nul":4242,"tot":149094,"ln":209523},"fed":[0.7879,0.0911,0.1209],"fsh":{"MORENA":0.4198,"PT":0.0485,"PVEM":0.0644},"osep":false}];
+const COL={BL:'#a6192e',MORENA:'#a6192e',PT:'#e8572a',PVEM:'#3fa535',BO:'#0a4ea2',PAN:'#0a4ea2',PRI:'#6b7785',PRD:'#e3a600',MC:'#ff8a00',OTR:'#9aa0a6'};
+const NM={MORENA:'Morena',PT:'PT',PVEM:'PVEM',PAN:'PAN',PRI:'PRI',PRD:'PRD',MC:'MC',OTR:'Otros'};
+const PS=['MORENA','PT','PVEM','PAN','PRI','PRD','MC','OTR'];
+const LC=[['sola','Sola',[]],['pt','Con PT',['PT']],['pvem','Con PVEM',['PVEM']],['all','Con PT y PVEM',['PT','PVEM']]];
+const OC=[['all','PAN+PRI+PRD',['PRI','PRD']],['pp','PAN+PRI',['PRI']],['sep','Por separado',[]]];
+const S={base:24,lc:'all',oc:'all',k:0,t:1,ls:'fed',pt:8.99,pv:11.95,sort:'mg',dir:1,ed:{},cus:false};
+const $=id=>document.getElementById(id);
+const pct=x=>(x*100).toFixed(1);
+const IN=['MORENA','PT','PVEM','PAN','PRI','PRD','MC','OTR','NUL'];
+const OF24={PAN:8.2903,PRI:2.3474,PRD:0.9318,MC:9.5544,PPP:26.5671,LB:42.3934,PVEM:0.6478,PT:0.5139,MORENA:5.1410,OTR:0.0978,NUL:3.5150};
+const OPP={PAN:.634,PRI:.2651,PRD:.1009};
+const P21={MORENA:37.46,PT:2.13,PVEM:3.10,PAN:25.48,PRI:14.38,PRD:5.14,MC:3.46,OTR:5.65,NUL:3.21};
+const FEDC=[.7874,.0899,.1228];
+function lsplit(){return S.ls==='fed'?FEDC:S.ls==='asig'?[1-.1195-.0899,.0899,.1195]:[1-(S.pt+S.pv)/100,S.pt/100,S.pv/100];}
+function preset(y){
+  if(y===21)return{...P21};
+  const a=lsplit(),o={MORENA:OF24.MORENA+OF24.LB*a[0],PT:OF24.PT+OF24.LB*a[1],PVEM:OF24.PVEM+OF24.LB*a[2],MC:OF24.MC,OTR:OF24.OTR,NUL:OF24.NUL};
+  ['PAN','PRI','PRD'].forEach(p=>o[p]=OF24[p]+OF24.PPP*OPP[p]);return o;
+}
+function finalP(y,ed){
+  const pr=preset(y),E=IN.filter(p=>ed[p]!==undefined),fx=E.reduce((a,p)=>a+ed[p],0),ot=IN.filter(p=>!E.includes(p)).reduce((a,p)=>a+pr[p],0);
+  const f=ot>0?Math.max(0,100-fx)/ot:1,o={};IN.forEach(p=>o[p]=E.includes(p)?ed[p]:pr[p]*f);return o;
+}
+const isMod=()=>IN.some(p=>S.ed[p]!==undefined);
+function hint(y,p){
+  if(y!==24)return '';const a=lsplit(),i={MORENA:0,PT:1,PVEM:2}[p];
+  if(i!==undefined)return `${OF24[p].toFixed(2)} propio + ${(OF24.LB*a[i]).toFixed(2)} común`;
+  if(OPP[p])return `${OF24[p].toFixed(2)} propio + ${(OF24.PPP*OPP[p]).toFixed(2)} común`;return '';
+}
+function base(d,y){
+  const v={};
+  if(y===21){PS.forEach(p=>v[p]=d.y21[p]);}
+  else{
+    const r=d.y24;PS.forEach(p=>v[p]=r[p]);
+    if(!d.lsep){const a=S.ls==='fed'?d.fed:lsplit();v.MORENA=r.LB*a[0];v.PT=r.LB*a[1];v.PVEM=r.LB*a[2];}
+  }
+  const tot=PS.reduce((a,p)=>a+v[p],0);PS.forEach(p=>v[p]/=tot);v._n=tot;return v;
+}
+// calibrated pattern: y = base year, dl = deltas in pts of total vote, k = extra Morena pts
+function scen(y,ed,k){
+  const B=D.map(d=>base(d,y)),N=B.reduce((a,b)=>a+b._n,0);
+  const city=p=>B.reduce((a,b,i)=>a+cur[i][p]*b._n,0)/N;
+  let cur=B.map(b=>({...b}));
+  const any=IN.some(p=>ed[p]!==undefined);
+  if(any){
+    const pr=preset(y),fp=finalP(y,ed),tg={};
+    PS.forEach(p=>tg[p]=Math.max(.0005,B.reduce((a,b)=>a+b[p]*b._n,0)/N+(fp[p]/(100-fp.NUL)-pr[p]/(100-pr.NUL))));
+    const st=PS.reduce((a,p)=>a+tg[p],0);PS.forEach(p=>tg[p]/=st);
+    const K={};PS.forEach(p=>K[p]=0);
+    for(let it=0;it<40;it++){
+      cur=B.map(b=>{const s={};let z=0;PS.forEach(p=>{s[p]=Math.max(0,b[p]+K[p]);z+=s[p];});PS.forEach(p=>s[p]/=z);return s;});
+      PS.forEach(p=>K[p]+=tg[p]-city(p));
+    }
+  }
+  if(k)cur=cur.map(s=>{const m=Math.max(0,Math.min(.97,s.MORENA+k/100)),f=(1-m)/(1-s.MORENA),o={};PS.forEach(p=>o[p]=p==='MORENA'?m:s[p]*f);return o;});
+  return{S:cur,city:PS.reduce((o,p)=>(o[p]=city(p),o),{}),N};
+}
+function race(s,lc,oc){
+  const la=LC.find(x=>x[0]===lc)[2],oa=OC.find(x=>x[0]===oc)[2],c=[];
+  c.push({k:'BL',n:la.length?'Morena+'+la.join('+'):'Morena',v:s.MORENA+S.t*la.reduce((a,p)=>a+s[p],0)});
+  ['PT','PVEM'].filter(p=>!la.includes(p)).forEach(p=>c.push({k:p,n:NM[p],v:s[p]}));
+  c.push({k:'BO',n:oa.length?'PAN+'+oa.join('+'):'PAN',v:s.PAN+S.t*oa.reduce((a,p)=>a+s[p],0)});
+  ['PRI','PRD'].filter(p=>!oa.includes(p)).forEach(p=>c.push({k:p,n:NM[p],v:s[p]}));
+  c.push({k:'MC',n:'MC',v:s.MC},{k:'OTR',n:'Otros',v:s.OTR});
+  c.sort((a,b)=>b.v-a.v);
+  const bl=c.find(x=>x.k==='BL'),riv=c.find(x=>x.k!=='BL');
+  return{s,c,win:c[0],mg:bl.v-riv.v,riv};
+}
+const seatsOf=(sc,lc,oc)=>sc.S.reduce((a,s)=>a+(race(s,lc,oc).win.k==='BL'),0);
+
+function seg(id,opts,key,cb){
+  const el=$(id);el.innerHTML=opts.map(o=>`<button type="button" data-v="${o[0]}">${o[1]}</button>`).join('');
+  el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S[key]=isNaN(+b.dataset.v)?b.dataset.v:+b.dataset.v;cb&&cb();render();});
+}
+$('pref').innerHTML=[['21','Escenario 2021'],['24','Escenario 2024'],['cus','Personalizado']].map(o=>`<button type="button" data-v="${o[0]}">${o[1]}</button>`).join('');
+$('pref').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.v==='cus'){S.cus=true;}else{S.cus=false;S.base=+b.dataset.v;S.ed={};}render();});
+seg('lc',LC,'lc');seg('oc',OC,'oc');
+seg('lsplit',[['fed','Voto federal'],['asig','Asignado: PVEM 11.95 %, PT 8.99 %'],['man','Manual']],'ls');
+$('ptb').innerHTML=IN.map(p=>`<tr><td><i style="background:${COL[p]||'#ccc'}"></i>${p==='NUL'?'Nulos y no reg.':NM[p]}</td><td><input type="number" step="0.01" min="0" max="100" id="in_${p}" aria-label="${p}"></td></tr>`).join('');
+IN.forEach(p=>$('in_'+p).addEventListener('input',e=>{const v=parseFloat(e.target.value);if(isNaN(v))return;S.ed[p]=Math.max(0,Math.min(100,v));render(p);}));
+
+[['k',v=>+v],['t',v=>v/100],['pt',v=>+v],['pv',v=>+v]].forEach(([id,f])=>
+  $(id).addEventListener('input',e=>{S[id]=f(e.target.value);if(id==='pt'||id==='pv')S.ls='man';render();}));
+function press(id,v){for(const b of $(id).children)b.setAttribute('aria-pressed',String(b.dataset.v===String(v)));}
+
+let last=[],SC;
+function render(typing){
+  $('k').value=S.k;$('kv').textContent=(S.k>0?'+':'')+S.k+' pts';
+  $('t').value=Math.round(S.t*100);$('tv').textContent=Math.round(S.t*100)+' %';
+  if(S.ls==='asig'){S.pt=8.99;S.pv=11.95;}
+  if(S.ls==='fed'){S.pt=+(FEDC[1]*100).toFixed(2);S.pv=+(FEDC[2]*100).toFixed(2);}
+  ['pt','pv'].forEach(id=>{$(id).value=S[id];$(id+'v').textContent=S[id].toFixed(2)+' %';});
+  $('man').style.display=S.ls==='man'?'grid':'none';
+  press('pref',S.cus?'cus':S.base);press('lc',S.lc);press('oc',S.oc);press('lsplit',S.ls);
+  const pr=preset(S.base),fp=finalP(S.base,S.ed);let sum=0;const mod=isMod();
+  IN.forEach(p=>{const v=fp[p];sum+=v;const el=$('in_'+p);if(typing!==p)el.value=v.toFixed(2);
+    el.classList.toggle('ch',S.ed[p]!==undefined);el.disabled=!S.cus;});
+  $('psum').textContent=sum.toFixed(2)+' %';$('psum').style.color=Math.abs(sum-100)>.05?'var(--g)':'';
+  $('prefst').textContent=S.cus?`Escribe los porcentajes deseados. Parte de los resultados ${2000+S.base}; los partidos no editados se ajustan para sumar 100 %.`:`Resultados oficiales ${2000+S.base} en la ciudad.`;
+  SC=scen(S.base,S.ed,S.k);
+  $('km').textContent=(SC.city.MORENA*(100-fp.NUL)).toFixed(1)+' %';
+  const R=D.map((d,i)=>({d,r:race(SC.S[i],S.lc,S.oc),so:race(SC.S[i],'sola',S.oc),co:race(SC.S[i],'all',S.oc)}));last=R;
+  const n=R.filter(x=>x.r.win.k==='BL').length;
+  $('seats').firstChild.textContent=n;
+  $('ks').textContent=R.filter(x=>x.so.win.k==='BL').length;$('kc').textContent=R.filter(x=>x.co.win.k==='BL').length;
+  $('kr').textContent=R.filter(x=>Math.abs(x.r.mg)<.05).length;
+  const ord=[...R].sort((a,b)=>b.r.mg-a.r.mg);
+  $('strip').innerHTML=ord.map(x=>`<i style="background:${COL[x.r.win.k]}" title="Distrito ${x.d.d}: ${x.r.win.n}"></i>`).join('');
+  const ks=[...new Set(R.map(x=>x.r.win.k))];
+  $('leg').innerHTML=ks.map(k=>`<span style="--c:${COL[k]}">${R.find(x=>x.r.win.k===k).r.win.n} · ${R.filter(x=>x.r.win.k===k).length}</span>`).join('');
+  drawMg();matrix();decisive(R);table();
+}
+
+const svg=$('mgs'),tip=$('tip');
+function drawMg(){
+  const R=[...last].sort((a,b)=>b.r.mg-a.r.mg),W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
+  const all=R.flatMap(x=>[x.r.mg,x.so.mg,x.co.mg]);
+  const lo=Math.min(-.1,Math.floor(Math.min(...all)*10)/10),hi=Math.max(.1,Math.ceil(Math.max(...all)*10)/10);
+  const L=W<520?34:150,Rr=12,T=22,B=8,rh=(H-T-B)/R.length,X=v=>L+(v-lo)/(hi-lo)*(W-L-Rr);
+  let g='';const step=(hi-lo)>.6?.2:.1;
+  for(let v=Math.ceil(lo/step)*step;v<=hi+1e-9;v+=step){const x=X(v);g+=`<line x1="${x}" x2="${x}" y1="${T-4}" y2="${H-B}" stroke="var(--line)"/><text x="${x}" y="${T-8}" font-size="12" text-anchor="middle" fill="var(--mut)">${v>1e-9?'+':''}${Math.round(v*100)}</text>`;}
+  g+=`<line x1="${X(0)}" x2="${X(0)}" y1="${T-4}" y2="${H-B}" stroke="var(--ink)" stroke-width="1.5"/>`;
+  const ab=s=>s.replace('La Magdalena ','M. ').replace(' de Morelos','').replace('Gustavo A. Madero','GAM').replace('Venustiano Carranza','V. Carranza');
+  R.forEach((x,i)=>{const y=T+rh*i+rh/2,c=COL[x.r.win.k];
+    g+=`<g data-i="${x.d.d}"><rect x="0" y="${T+rh*i}" width="${W}" height="${rh}" fill="transparent"/>`+
+    `<text x="${L-8}" y="${y+4}" font-size="12" text-anchor="end" fill="var(--mut)">${W<520?x.d.d:x.d.d+' · '+ab(x.d.alc)}</text>`+
+    `<line x1="${X(x.so.mg)}" x2="${X(x.co.mg)}" y1="${y}" y2="${y}" stroke="var(--mut)" stroke-opacity=".5" stroke-width="2"/>`+
+    `<circle cx="${X(x.so.mg)}" cy="${y}" r="3.5" fill="var(--bg)" stroke="var(--mut)" stroke-width="1.5"/>`+
+    `<circle cx="${X(x.co.mg)}" cy="${y}" r="3.5" fill="var(--mut)"/>`+
+    `<circle cx="${X(x.r.mg)}" cy="${y}" r="${Math.min(7,rh/2-1)}" fill="${c}" stroke="var(--bg)" stroke-width="2"/></g>`;});
+  svg.innerHTML=g;
+}
+svg.addEventListener('mousemove',e=>{
+  const g=e.target.closest('g[data-i]');if(!g){tip.style.display='none';return;}
+  const x=last.find(z=>z.d.d==g.dataset.i),r=x.r;
+  tip.innerHTML=`<b>Distrito ${x.d.d} · ${x.d.alc}</b><br>`+r.c.slice(0,4).map(c=>`${c.n}: ${pct(c.v)} %`).join('<br>')+
+   `<br><span style="color:var(--mut)">Margen: ${r.mg>0?'+':''}${pct(r.mg)} pts<br>Sola ${pct(x.so.mg)} · coalición ${pct(x.co.mg)}</span>`;
+  const b=$('mg').getBoundingClientRect();tip.style.display='block';
+  let lx=e.clientX-b.left+14;if(lx>b.width-260)lx=e.clientX-b.left-264;tip.style.left=Math.max(0,lx)+'px';tip.style.top=(e.clientY-b.top+12)+'px';});
+svg.addEventListener('mouseleave',()=>tip.style.display='none');
+const ro=new ResizeObserver(drawMg);ro.observe(svg);
+
+function matrix(){
+  const p24=preset(24),p21=preset(21);
+  const rows=[{l:'Escenario 2021',m:p21.MORENA,sc:scen(21,{},S.k),on:S.base===21&&!S.cus},
+              {l:'Escenario 2024',m:p24.MORENA,sc:scen(24,{},S.k),on:S.base===24&&!S.cus}];
+  [30,35,40,45,50].forEach(v=>rows.push({l:`Morena ${v} %`,m:v,sc:scen(24,{MORENA:v},S.k)}));
+  rows.sort((a,b)=>a.m-b.m);
+  let h='<tr><th style="text-align:left">Escenario</th>'+LC.map(c=>`<th>${c[1]}</th>`).join('')+'</tr>';
+  rows.forEach(r=>{const lab=r.l.startsWith('Esc')?`${r.l} <span class="mut" style="font-weight:400">(Morena ${r.m.toFixed(1)} %)</span>`:r.l;
+    h+=`<tr class="${r.on?'on':''}"><td class="h">${lab}</td>`+LC.map(c=>{const n=seatsOf(r.sc,c[0],S.oc),mj=n>=17;
+    return `<td class="c" style="background:${mj?'#a6192e':'#e4e2e0'};color:${mj?'#fff':'var(--ink)'};${r.on&&c[0]===S.lc?'outline:3px solid var(--ink);outline-offset:-3px':''}">${n}</td>`;}).join('')+'</tr>';});
+  $('mx').innerHTML=h;
+}
+function decisive(R){
+  const L=R.filter(x=>x.co.win.k==='BL'&&x.so.win.k!=='BL').sort((a,b)=>a.so.mg-b.so.mg);
+  const lost=R.filter(x=>x.co.win.k!=='BL').length;
+  $('dech').textContent=L.length?`${L.length} distrito${L.length>1?'s':''} se gana${L.length>1?'n':''} solo con PT y PVEM; ${lost} se pierden aun en coalición.`:`Ningún distrito depende de los aliados; ${lost} se pierden en cualquier caso.`;
+  $('dec').innerHTML=L.map(x=>`<li><b>Distrito ${x.d.d} · ${x.d.alc}</b><br><span class="mut">Sola: −${pct(-x.so.mg)} pts vs ${x.so.riv.n} · PT+PVEM aportan ${pct(S.t*(x.co.s.PT+x.co.s.PVEM))} pts · coalición: +${pct(x.co.mg)}</span></li>`).join('');
+}
+const COLS=[['d','Dto'],['alc','Alcaldía'],['MORENA','Morena'],['PT','PT'],['PVEM','PVEM'],['PAN','PAN'],['PRI','PRI'],['PRD','PRD'],['MC','MC'],['win','Ganador'],['mg','Margen'],['so','Sola'],['co','Coalición']];
+function table(){
+  const v=(x,k)=>k==='d'?x.d.d:k==='alc'?x.d.alc:k==='win'?x.r.win.n:k==='mg'?x.r.mg:k==='so'?x.so.mg:k==='co'?x.co.mg:x.r.s[k];
+  const R=[...last].sort((a,b)=>{const p=v(a,S.sort),q=v(b,S.sort);return (p>q?-1:p<q?1:0)*S.dir;});
+  const f=x=>(x>0?'+':'')+pct(x);
+  $('tb').innerHTML='<thead><tr>'+COLS.map(c=>`<th data-k="${c[0]}">${c[1]}${S.sort===c[0]?(S.dir>0?' ↓':' ↑'):''}</th>`).join('')+'</tr></thead><tbody>'+
+   R.map(x=>`<tr><td>${x.d.d}</td><td>${x.d.alc}</td>`+
+   ['MORENA','PT','PVEM','PAN','PRI','PRD','MC'].map(p=>`<td>${pct(x.r.s[p])}</td>`).join('')+
+   `<td><span class="pill" style="background:${COL[x.r.win.k]}">${x.r.win.n}</span></td><td style="font-weight:600;color:${x.r.mg>0?'var(--g)':'var(--pan)'}">${f(x.r.mg)}</td><td>${f(x.so.mg)}</td><td>${f(x.co.mg)}</td></tr>`).join('')+'</tbody>';
+}
+$('tb').addEventListener('click',e=>{const th=e.target.closest('th');if(!th)return;const k=th.dataset.k;S.dir=S.sort===k?-S.dir:(k==='d'||k==='alc'?-1:1);S.sort=k;table();});
+
+(function(){
+  let o24=0;
+  D.forEach(d=>{const r=d.y24,l=d.lsep?Math.max(r.MORENA,r.PT,r.PVEM):r.LB,ov=d.osep?Math.max(r.PAN,r.PRI,r.PRD):r.PAN+r.PRI+r.PRD;
+    if(l>Math.max(ov,r.MC,r.OTR))o24++;});
+  $('obs').textContent=`Morena y aliados ganaron 19 de 33 distritos en 2021 (con la distritación de entonces) y ${o24} de 33 en 2024`;
+})();
+
+function route(){const m=location.hash==='#metodologia';$('vis').hidden=m;$('met').hidden=!m;
+  $('tv1').setAttribute('aria-current',m?'false':'page');$('tv2').setAttribute('aria-current',m?'page':'false');if(!m)drawMg();}
+window.addEventListener('hashchange',route);
+render();route();
+}
+</script>
+</body>
+</html>
